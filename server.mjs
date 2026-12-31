@@ -40,8 +40,11 @@ async function bodyText(request) {
 function reply(body, status = 200, headers = {}) {
   return new Response(body, { status, headers: { ...baseHeaders, 'Cache-Control': 'no-store', 'Content-Type': 'text/html; charset=utf-8', ...headers } });
 }
-function loginPage(error = '') {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your little wish studio</title><link rel="stylesheet" href="/styles.css"></head><body class="login-page"><main class="login-card"><p class="login-mark" aria-hidden="true">✳</p><p class="eyebrow">A LITTLE SPACE, JUST FOR YOU</p><h1>Your wish<br><em>studio.</em></h1><p class="login-description">Sign in with your verified owner account to make a personal postcard.</p><p id="login-error" role="alert">${escapeHTML(error)}</p><a class="make-button" href="/auth/login">Sign in with your provider <span aria-hidden="true">↗</span></a><p class="login-footnote">Your recipients receive only their postcard.</p></main></body></html>`;
+function loginPage(error = '', mode = 'password') {
+  const control = mode === 'password'
+    ? '<form class="login-form" method="post" action="/auth/login"><label for="username">Username</label><input id="username" name="username" type="text" autocomplete="username" maxlength="128" required><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required><button class="make-button" type="submit">Sign in <span aria-hidden="true">↗</span></button></form>'
+    : '<a class="make-button" href="/auth/login">Sign in with your provider <span aria-hidden="true">↗</span></a>';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your little wish studio</title><link rel="stylesheet" href="/styles.css"></head><body class="login-page"><main class="login-card"><p class="login-mark" aria-hidden="true">✳</p><p class="eyebrow">A LITTLE SPACE, JUST FOR YOU</p><h1>Your wish<br><em>studio.</em></h1><p class="login-description">Sign in to make a personal postcard.</p><p id="login-error" role="alert">${escapeHTML(error)}</p>${control}<p class="login-footnote">Your recipients receive only their postcard.</p></main></body></html>`;
 }
 function unavailablePage() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A little wish is on its way</title><link rel="stylesheet" href="/styles.css"></head><body class="login-page"><main class="login-card"><p class="login-mark" aria-hidden="true">✧</p><p class="eyebrow">SOME THINGS ARE MADE JUST FOR YOU</p><h1>A little wish<br><em>is on its way.</em></h1><p class="login-description">This postcard needs its original link. Open the complete link you received to find your New Year wish.</p><p class="login-footnote">Here’s to a lovely 2027.</p></main></body></html>`;
@@ -55,8 +58,8 @@ export async function createHandler({ mode, signingSecret, creatorOrigin, public
   for (const origin of [publicBase, creatorBase].filter(Boolean)) {
     if (new URL(origin).protocol !== 'https:' && !(new URL(origin).protocol === 'http:' && isLoopback(origin))) throw new Error('Non-local origins must use HTTPS');
   }
-  if (authConfig.authSecret === signingSecret) throw new Error('AUTH_SECRET must differ from SIGNING_SECRET');
-  const auth = mode === 'creator' ? createOwnerAuth({ ...authConfig, creatorOrigin: creatorBase }) : null;
+  if (mode === 'creator' && authConfig.authSecret === signingSecret) throw new Error('AUTH_SECRET must differ from SIGNING_SECRET');
+  const auth = mode === 'creator' ? await createOwnerAuth({ ...authConfig, creatorOrigin: creatorBase }) : null;
   const imageCache = new Map();
   const template = await readFile(new URL('index.html', root), 'utf8');
   const illustration = template.match(/<svg class="midnight-art"[\s\S]*?<\/svg>/)[0];
@@ -127,13 +130,24 @@ export async function createHandler({ mode, signingSecret, creatorOrigin, public
       }
 
       if (!read && request.headers.get('origin') !== creatorBase) return reply('Origin not allowed', 403);
-      if (url.pathname === '/auth/login' && method === 'GET') {
+      if (url.pathname === '/auth/callback' && auth.mode !== 'oidc') return reply('Not found', 404);
+      if (url.pathname === '/auth/login' && auth.mode === 'password') {
+        if (read) return reply(method === 'HEAD' ? null : loginPage());
+        if (method !== 'POST') return reply('Method not allowed', 405);
+        if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') return reply('Invalid content type', 415);
+        const form = new URLSearchParams(await bodyText(request));
+        if (form.getAll('username').length !== 1 || form.getAll('password').length !== 1 || [...form.keys()].some(key => !['username', 'password'].includes(key))) return reply(loginPage('Enter your username and password.'), 400);
+        const result = await auth.login(form.get('username'), form.get('password'));
+        if (result.cookie) return reply(null, 303, { Location: '/', 'Set-Cookie': result.cookie });
+        return reply(loginPage(result.status === 429 ? 'Too many sign-in attempts. Please wait a minute.' : 'Username or password was not accepted.'), result.status, result.retryAfter ? { 'Retry-After': String(result.retryAfter) } : {});
+      }
+      if (url.pathname === '/auth/login' && method === 'GET' && auth.mode === 'oidc') {
         try {
           const start = await auth.start();
           return reply(null, 303, { Location: start.location, 'Set-Cookie': start.cookie });
         } catch (error) {
           console.error('OIDC sign-in unavailable:', error.code || error.name);
-          return reply(loginPage('Owner sign-in is temporarily unavailable. Please check the provider configuration.'), 503);
+          return reply(loginPage('Owner sign-in is temporarily unavailable. Please check the provider configuration.', auth.mode), 503);
         }
       }
       if (url.pathname === '/auth/callback' && method === 'GET') {
@@ -144,12 +158,12 @@ export async function createHandler({ mode, signingSecret, creatorOrigin, public
           return response;
         } catch (error) {
           console.error('OIDC sign-in rejected:', error.code || error.name);
-          return reply(loginPage('Sign-in could not be verified for an allowed owner. Please start again with your owner account.'), 403, { 'Set-Cookie': auth.clearTransaction() });
+          return reply(loginPage('Sign-in could not be verified for an allowed owner. Please start again with your owner account.', auth.mode), 403, { 'Set-Cookie': auth.clearTransaction() });
         }
       }
       if (!(await auth.authenticated(request))) {
         if (url.pathname.startsWith('/api/')) return reply(JSON.stringify({ error: 'Please sign in to your studio again.' }), 401, { 'Content-Type': 'application/json' });
-        return reply(method === 'HEAD' ? null : loginPage(), 401);
+        return reply(method === 'HEAD' ? null : loginPage('', auth.mode), 401);
       }
       if (url.pathname === '/logout' && method === 'POST') return reply(null, 303, { Location: '/', 'Set-Cookie': auth.logout() });
       if (url.pathname === '/api/wishes' && method === 'POST') {
@@ -190,7 +204,13 @@ export function serve(handler, port, host = '127.0.0.1') {
   }).listen(port, host);
 }
 export function environmentConfig(env = process.env) {
-  return { mode: env.SITE_MODE, signingSecret: env.SIGNING_SECRET, creatorOrigin: env.CREATOR_ORIGIN, publicOrigin: env.PUBLIC_ORIGIN, issuer: env.OIDC_ISSUER, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, ownerSubjects: env.OIDC_OWNER_SUBJECTS ? JSON.parse(env.OIDC_OWNER_SUBJECTS) : [], authSecret: env.AUTH_SECRET };
+  const config = { mode: env.SITE_MODE, signingSecret: env.SIGNING_SECRET, creatorOrigin: env.CREATOR_ORIGIN, publicOrigin: env.PUBLIC_ORIGIN };
+  if (env.SITE_MODE !== 'creator') return config;
+  Object.assign(config, { authMode: env.CREATOR_AUTH_MODE || 'password', username: env.CREATOR_USERNAME, password: env.CREATOR_PASSWORD, authSecret: env.AUTH_SECRET });
+  // OIDC is explicit opt-in. Stale, partial or malformed OIDC settings cannot
+  // affect password deployments (or the public app).
+  if (config.authMode === 'oidc') Object.assign(config, { issuer: env.OIDC_ISSUER, clientId: env.OIDC_CLIENT_ID, clientSecret: env.OIDC_CLIENT_SECRET, ownerSubjects: env.OIDC_OWNER_SUBJECTS ? JSON.parse(env.OIDC_OWNER_SUBJECTS) : [] });
+  return config;
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const port = Number(process.env.PORT || 4173);

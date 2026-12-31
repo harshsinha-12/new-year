@@ -3,6 +3,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 const publicBase = 'http://127.0.0.1:4174';
 const creatorBase = 'http://127.0.0.1:4173';
+async function login(page) {
+  await page.goto(creatorBase);
+  await page.getByLabel('Username', { exact: true }).fill('local-test-owner');
+  await page.getByLabel('Password', { exact: true }).fill('local-test-password-only-2027');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByLabel('To', { exact: true })).toBeVisible();
+}
 async function makeWish(page, to, from) {
   await page.getByLabel('To', { exact: true }).fill(to);
   await page.getByLabel('From', { exact: true }).fill(from);
@@ -68,13 +75,16 @@ test('public: make and copy a wish, open it and make a second wish without sign-
   expect(errors).toEqual([]);
 });
 
-test('personal: verified owner makes and copies link; fresh signed-out context has greeting only', async ({ page, browser }, info) => {
+test('personal: password owner makes and copies link; fresh signed-out context has greeting only', async ({ page, browser }, info) => {
   await page.goto(creatorBase);
-  await expect(page.getByRole('textbox')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Sign in with your provider' }).click();
-  await expect(page.getByRole('heading', { name: 'Local mock identity provider' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue as local test owner', exact: true }).click();
-  await expect(page.getByLabel('To', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in with your provider' })).toHaveCount(0);
+  await page.getByLabel('Username', { exact: true }).fill('local-test-owner');
+  await page.getByLabel('Password', { exact: true }).fill('wrong-test-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Username or password was not accepted.');
+  await expect(page.getByLabel('To', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+  await login(page);
   await makeWish(page, 'Santosh', 'Harsh');
   const personalURL = await copyWish(page);
   expect(new URL(personalURL).pathname).toMatch(/^\/w\/v2\//);
@@ -86,6 +96,11 @@ test('personal: verified owner makes and copies link; fresh signed-out context h
   await expect(recipient.locator('#recipient')).toHaveText('Santosh.');
   await expect(recipient.locator('#sender')).toHaveText('From Harsh');
   await expect(recipient.getByRole('textbox')).toHaveCount(0);
+  await expect(recipient.getByText(/Make a wish|Make someone|Copy wish link/i)).toHaveCount(0);
+  await recipient.emulateMedia({ reducedMotion: 'reduce' });
+  for (const selector of ['.bear', '.wish-star', '.sky-stars', '.flame', '.postcard']) {
+    expect(await recipient.locator(selector).evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  }
   await expect(recipient.getByRole('button')).toHaveCount(0);
   await expect(recipient.locator('form')).toHaveCount(0);
   await expect(recipient.getByRole('link')).toHaveCount(1);
@@ -102,7 +117,7 @@ test('personal: verified owner makes and copies link; fresh signed-out context h
   expect(changedTo.status()).toBe(404);
   await fresh.close();
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('link', { name: 'Sign in with your provider' })).toBeVisible();
+  await expect(page.getByLabel('Username', { exact: true })).toBeVisible();
 });
 
 test('validation, history, manual clipboard fallback and long Unicode names', async ({ page }) => {
@@ -156,9 +171,7 @@ test('scene animates gently, stops for reduced motion and has a focusable credit
 });
 
 test('studio discards a pending link response after names are edited', async ({ page }) => {
-  await page.goto(creatorBase);
-  await page.getByRole('link', { name: 'Sign in with your provider' }).click();
-  await page.getByRole('button', { name: 'Continue as local test owner', exact: true }).click();
+  await login(page);
   let release;
   let arrived;
   const pending = new Promise(resolve => { release = resolve; });

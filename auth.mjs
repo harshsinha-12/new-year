@@ -1,16 +1,39 @@
 import * as oidc from 'openid-client';
 import { EncryptJWT, jwtDecrypt } from 'jose';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const scrypt = promisify(scryptCallback);
+const digest = value => createHash('sha256').update(value).digest();
+const bounded = (value, max) => typeof value === 'string' && Buffer.byteLength(value) <= max;
 
 export const isLoopback = url => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname);
 
-export function createOwnerAuth({ creatorOrigin, issuer, clientId, clientSecret, ownerSubjects, authSecret, now = Date.now }) {
-  if (!issuer || !clientId || !clientSecret || !Array.isArray(ownerSubjects) || !ownerSubjects.length || ownerSubjects.some(subject => typeof subject !== 'string' || !subject.trim())) {
-    throw new Error('Creator requires OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_OWNER_SUBJECTS (JSON array of verified provider subject IDs)');
+export async function createOwnerAuth({ creatorOrigin, authMode = 'password', username, password, issuer, clientId, clientSecret, ownerSubjects, authSecret, now = Date.now }) {
+  if (!['password', 'oidc'].includes(authMode)) throw new Error('CREATOR_AUTH_MODE must be password or oidc');
+  if (!bounded(authSecret, 4096) || authSecret.length < 32) throw new Error('AUTH_SECRET must be 32 to 4096 characters');
+  let insecure = false;
+  let passwordKey;
+  let verifyPassword;
+  let credentialVersion;
+  if (authMode === 'password') {
+    if (!bounded(username, 128) || !username.trim() || username !== username.trim() || /[\p{Cc}]/u.test(username)) throw new Error('CREATOR_USERNAME must be a nonempty username up to 128 bytes without surrounding whitespace or controls');
+    if (!bounded(password, 1024) || password.length < 16 || !password.trim()) throw new Error('CREATOR_PASSWORD must be at least 16 characters and at most 1024 bytes');
+    if (password === authSecret) throw new Error('AUTH_SECRET must differ from CREATOR_PASSWORD');
+    // Derive once per instance. Verification uses the same standard memory-hard KDF,
+    // including for a wrong username, and compares fixed-length buffers.
+    const salt = createHmac('sha256', authSecret).update(`wish:password:${creatorOrigin}`).digest();
+    passwordKey = await scrypt(password, salt, 64);
+    credentialVersion = createHmac('sha256', authSecret).update(username).update('\0').update(passwordKey).digest('base64url');
+    password = undefined;
+    verifyPassword = async candidate => timingSafeEqual(passwordKey, await scrypt(candidate, salt, 64));
+  } else {
+    if (!issuer || !clientId || !clientSecret || !Array.isArray(ownerSubjects) || !ownerSubjects.length || ownerSubjects.some(subject => typeof subject !== 'string' || !subject.trim())) {
+      throw new Error('OIDC mode requires OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_OWNER_SUBJECTS (JSON array of verified provider subject IDs)');
+    }
+    insecure = new URL(issuer).protocol === 'http:' && isLoopback(issuer) && isLoopback(creatorOrigin) && process.env.NODE_ENV !== 'production';
+    if (new URL(issuer).protocol !== 'https:' && !insecure) throw new Error('OIDC_ISSUER must use HTTPS (loopback mock allowed only outside production)');
   }
-  if (!authSecret || authSecret.length < 32) throw new Error('AUTH_SECRET must be at least 32 characters');
-  const insecure = new URL(issuer).protocol === 'http:' && isLoopback(issuer) && isLoopback(creatorOrigin) && process.env.NODE_ENV !== 'production';
-  if (new URL(issuer).protocol !== 'https:' && !insecure) throw new Error('OIDC_ISSUER must use HTTPS (loopback mock allowed only outside production)');
   const secure = creatorOrigin.startsWith('https:');
   const cookieName = purpose => `${secure ? '__Host-' : ''}wish_${purpose}`;
   const key = createHash('sha256').update(authSecret).digest();
@@ -31,14 +54,35 @@ export function createOwnerAuth({ creatorOrigin, issuer, clientId, clientSecret,
     return new EncryptJWT(data).setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }).setIssuer(creatorOrigin).setAudience(`wish:${purpose}`).setIssuedAt(time).setExpirationTime(time + seconds).encrypt(key);
   }
   async function unseal(request, purpose) {
+    if ((request.headers.get('cookie')?.length || 0) > 8192) return null;
     const value = request.headers.get('cookie')?.split(/;\s*/).find(item => item.startsWith(`${cookieName(purpose)}=`))?.split('=').slice(1).join('=');
-    if (!value) return null;
+    if (!value || value.length > 4096) return null;
     try {
       const { payload } = await jwtDecrypt(value, key, { issuer: creatorOrigin, audience: `wish:${purpose}`, keyManagementAlgorithms: ['dir'], contentEncryptionAlgorithms: ['A256GCM'], currentDate: new Date(now()), requiredClaims: ['iat', 'exp'] });
       return payload;
     } catch { return null; }
   }
+  // A fixed-size per-instance budget bounds KDF work without trusting client IP
+  // headers or storing sessions. Distributed deployments should also rate-limit
+  // POST /auth/login at the edge; this budget resets on a cold start.
+  let attempts = [];
+  let active = 0;
   return {
+    mode: authMode,
+    async login(candidateUsername, candidatePassword) {
+      if (authMode !== 'password') return { status: 404 };
+      attempts = attempts.filter(time => time > now() - 60000);
+      if (attempts.length >= 10 || active >= 2) return { status: 429, retryAfter: 60 };
+      attempts.push(now());
+      if (!bounded(candidateUsername, 128) || !bounded(candidatePassword, 1024)) return { status: 401 };
+      active++;
+      try {
+        const passwordMatches = await verifyPassword(candidatePassword);
+        const usernameMatches = timingSafeEqual(digest(candidateUsername), digest(username));
+        if (!passwordMatches || !usernameMatches) return { status: 401 };
+        return { status: 303, cookie: cookie('session', await seal('session', { sub: username, mode: 'password', credentialVersion }, 28800), 28800) };
+      } finally { active--; }
+    },
     async start() {
       const config = await configuration();
       const verifier = oidc.randomPKCECodeVerifier();
@@ -61,6 +105,7 @@ export function createOwnerAuth({ creatorOrigin, issuer, clientId, clientSecret,
     },
     async authenticated(request) {
       const session = await unseal(request, 'session');
+      if (authMode === 'password') return Boolean(session?.mode === 'password' && session.sub === username && session.credentialVersion === credentialVersion);
       return Boolean(session?.verified === true && session.provider === issuer && ownerSubjects.includes(session.sub));
     },
     clearTransaction: () => cookie('transaction', '', 0),

@@ -9,7 +9,7 @@ import { startMockProvider } from './support/mock-provider.mjs';
 let provider;
 before(async () => { provider = await startMockProvider(); });
 after(async () => { await provider?.close(); });
-const base = { signingSecret: 'test-signing-secret-not-a-production-key-2027', authSecret: 'test-auth-secret-not-a-production-key-2027', creatorOrigin: 'http://127.0.0.1:4173', publicOrigin: 'http://127.0.0.1:4174' };
+const base = { authMode: 'oidc', signingSecret: 'test-signing-secret-not-a-production-key-2027', authSecret: 'test-auth-secret-not-a-production-key-2027', creatorOrigin: 'http://127.0.0.1:4173', publicOrigin: 'http://127.0.0.1:4174' };
 const cookieValue = response => response.headers.getSetCookie()[0]?.split(';')[0];
 async function signIn(creator, identity = 'owner', changeCallback = url => url, cookieOverride) {
   const start = await creator(new Request(`${base.creatorOrigin}/auth/login`));
@@ -28,7 +28,7 @@ async function setup({ login = true, identity = 'owner', ...extra } = {}) {
   return { creator, recipient, ...session, issue, config };
 }
 
-test('roles and missing auth configuration fail closed without passwords', async () => {
+test('explicit OIDC mode and missing provider configuration fail closed', async () => {
   await assert.rejects(createHandler({ ...base, mode: 'public' }), /SITE_MODE/);
   await assert.rejects(createHandler({ ...base, mode: 'recipient', signingSecret: '' }), /SIGNING_SECRET/);
   await assert.rejects(createHandler({ ...base, mode: 'creator' }), /OIDC/);

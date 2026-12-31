@@ -1,6 +1,6 @@
 # Little wishes · 2027
 
-The original bear postcard, paper styling and small animations, with two distinct sharing flows. Node 22+, no frontend build step or app passwords.
+The original bear postcard, paper styling and small animations, with two distinct sharing flows. Node 22+, no frontend build step. The owner studio supports a single username/password without an identity provider.
 
 ## Preview locally
 
@@ -11,59 +11,64 @@ npm run dev
 
 - Public composer: **http://127.0.0.1:4174**
 - Owner studio: **http://127.0.0.1:4173**
-- Local mock identity provider: **http://127.0.0.1:4175**
 
 For Orchestrator's Browser panel, open `ao preview http://127.0.0.1:4174`.
 
-The dev command starts all three loopback-only services. At studio sign-in, choose **Continue as local test owner**. The other fixture identities demonstrate rejection of a visitor or an unverified account. These are test fixtures, not the owner's real identity. No real emails, provider accounts, or live configuration are used. The production server does not import the mock provider, and `npm run dev` refuses to run in production.
+The dev command starts two loopback-only services. Use the **local test-only** username `local-test-owner` and password `local-test-password-only-2027`. These fixtures never belong in production settings. No provider or live configuration is used. The production server does not import test fixtures, and `npm run dev` refuses to run in production.
 
-Ctrl+C stops all three services. Temporary dev secrets mean personal links and sessions expire on restart; ordinary public links remain usable. Local URLs only work on this computer.
+Ctrl+C stops both services. Temporary dev secrets mean personal links and sessions expire on restart; ordinary public links remain usable. Local URLs only work on this computer.
 
 ## The two flows
 
 **Public:** Anyone enters To and From, presses Enter or Make a wish, then uses Copy wish link immediately beside those fields. A link such as `/?to=Harsh&from=Santosh` shows both names and retains the composer, so visitors can make their own wish. There is no login or sign-out on the public site. Ordinary public links do not claim verified authorship.
 
-**Personal:** Only a verified, explicitly allowed owner can access the studio and its issuing API. Make a wish creates a signed link such as `/w/v2/<signature>/?to=Santosh&from=Harsh`. Copy sits in the same form area. That destination opens without login and contains only the greeting, illustration, passive motion and footer attribution. There are no fields, copy controls, creation buttons, or studio navigation. The footer credit links to https://www.harshsinha.dev/.
+**Personal:** Only the authenticated owner can access the studio and its issuing API. Make a wish creates a signed link such as `/w/v2/<signature>/?to=Santosh&from=Harsh`. Copy sits in the same form area. That destination opens without login and contains only the greeting, illustration, passive motion and footer attribution. There are no fields, copy controls, creation buttons, or studio navigation. The footer credit links to https://www.harshsinha.dev/.
 
 Names support spaces, Unicode, emoji, punctuation and literal plus signs, up to 80 Unicode code points per field. Editing either field updates the draft preview and disables Copy until Make a wish commits a fresh link. Pending issuance responses cannot replace a newer draft. Back, Forward, reload and copied public URLs restore both names. A reopened studio draft must be made again to obtain its personal link. Clipboard failure opens a keyboard-accessible manual-copy dialog. Reduced motion disables all animation and confetti, including when changed while the page is open.
 
 ## Owner authentication and sessions
 
-The studio uses the established [`openid-client`](https://github.com/panva/openid-client) library for an OIDC authorization-code flow with PKCE S256, state and nonce. It validates the discovered issuer, audience, expiry, ID-token signature against the provider's JWKS, and `email_verified: true`, then requires the exact provider `sub` in `OIDC_OWNER_SUBJECTS`. Names, email text, a hidden route, URL parameters and unsigned cookies never authorize creation.
+The default mode is **password**. Set `CREATOR_USERNAME`, secret-only `CREATOR_PASSWORD`, and a separate `AUTH_SECRET` on the creator service. There is no registration, password reset endpoint, database or real OIDC provider requirement. Passwords must have at least 16 characters and at most 1024 UTF-8 bytes; usernames must be nonempty, at most 128 UTF-8 bytes, without surrounding whitespace or control characters. Missing/invalid settings fail closed at startup, without revealing values. The password is never sent to the browser or logged. Use HTTPS and store the password only as a sensitive/secret Vercel environment value.
 
-Use a provider-hosted existing-account sign-in (for example Google OIDC), or an OIDC provider configured for passwordless sign-in. The app has no password field or password endpoint. The provider controls its own login experience. No provider is configured for you, and no actual owner identity is guessed or prefilled.
+Node's standard asynchronous **scrypt** derives the configured password verifier at startup and checks submitted passwords with the same memory-hard KDF. Username digests and password verifiers are compared with constant-time comparisons, including performing password verification for an incorrect username. Inputs and request bodies are bounded (4 KiB total body); duplicate/unknown login fields are rejected. One generic error covers wrong credentials. Only same-origin form POSTs can sign in, sign out or issue wishes. There are no credentials in URLs.
 
-Sessions and ten-minute login transactions are encrypted authenticated JWT cookies using [`jose`](https://github.com/panva/jose) (`dir` / `A256GCM`), with separate audiences. Sessions last eight hours, survive process restarts with the same `AUTH_SECRET`, and work across function/container instances. They contain only the verified subject/issuer, not provider access or refresh tokens. Cookies are HttpOnly, SameSite Lax, and Secure with a `__Host-` prefix on HTTPS. Mutation endpoints require the exact configured creator Origin. Callback URLs are built from configuration, not untrusted Host or forwarded headers.
+Password verification admits at most **10 attempts per rolling minute and two concurrent verifications per instance**, returning `429` and `Retry-After: 60` on saturation. It has no per-IP map, untrusted forwarded-IP dependence or unbounded queue. This is a bounded local guard, **not a distributed rate limit**: Vercel instances and cold starts have independent budgets. For a global login limit, configure an edge/WAF rule on the creator's `POST /auth/login`. Use a strong unique password.
 
-Sign out clears this browser's studio cookie; it does not sign out the identity provider or revoke an already copied session cookie. Remove an owner from the allowlist or rotate `AUTH_SECRET` to revoke access across instances. No process-memory session store or sticky routing is required. HTTP OIDC is accepted only between loopback endpoints outside production for the test provider. Real deployments require HTTPS.
+Sessions and OIDC ten-minute login transactions remain encrypted authenticated JWT cookies using [`jose`](https://github.com/panva/jose) (`dir` / `A256GCM`), with separate audiences and a fixed configured creator issuer. Sessions last eight hours, survive process restarts/cold starts with the same credentials and `AUTH_SECRET`, and work across instances without a session store. Cookies are HttpOnly, SameSite Lax, host-only, Path `/`, and Secure with a `__Host-` prefix on HTTPS. Mutation endpoints require the exact configured creator Origin. Origins and callback URLs come from configuration, never Host/forwarded headers. Keep creator and public on separate hosts in production.
+
+Sign out clears this browser's cookie; it cannot revoke a copied session cookie. Change either configured password credential (username or password) or rotate `AUTH_SECRET` to invalidate password sessions across instances after rollout. Preserve `SIGNING_SECRET`: authentication changes do not affect signed postcards. All instances must receive the same new configuration. Password sessions do not authorize OIDC mode, and OIDC sessions do not authorize password mode.
+
+### Explicit legacy OIDC support
+
+`CREATOR_AUTH_MODE` defaults to `password`. **No automatic fallback or provider detection** occurs. Password mode ignores every `OIDC_*` variable, even partial or malformed stale values. To retain the previous provider flow, explicitly set `CREATOR_AUTH_MODE=oidc` and configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_OWNER_SUBJECTS` (JSON array of exact verified provider subject IDs). Username/password variables are ignored in OIDC mode. Unknown modes fail closed. The public role ignores all creator authentication settings.
+
+OIDC retains [`openid-client`](https://github.com/panva/openid-client) authorization-code/PKCE S256, state, nonce, issuer/audience/expiry/signature validation and `email_verified: true`, followed by the exact subject allowlist. Register `CREATOR_ORIGIN/auth/callback`, use `openid email`, `client_secret_post`, and a signed ID token. Only the local test suite uses a mock provider; production refuses HTTP providers. No automatic owner enrollment occurs. Existing OIDC sessions still work when explicitly selecting OIDC with unchanged settings; switching to password mode requires a fresh login.
 
 ## Two-role Vercel Container configuration
 
-The same Dockerfile and `npm start` entrypoint serve both existing deployment roles. Keep the current two services and configure them as follows; no live settings or deployments have been changed.
+The same Dockerfile and `npm start` entrypoint serve both existing deployment roles. Keep the current services and their matching `SIGNING_SECRET`.
 
 | Setting | Creator: new-year-creator.vercel.app | Public: new-year-eight-tan.vercel.app |
 | --- | --- | --- |
-| `SITE_MODE` | `creator` | `recipient` (now composer + personal viewer) |
+| `SITE_MODE` | `creator` | `recipient` (composer + personal viewer) |
 | `PUBLIC_ORIGIN` | `https://new-year-eight-tan.vercel.app` | Same |
 | `CREATOR_ORIGIN` | `https://new-year-creator.vercel.app` | Unneeded |
-| `SIGNING_SECRET` | Existing persistent secret, at least 32 characters | Same existing secret |
-| `AUTH_SECRET` | Separate persistent random secret, at least 32 characters | Unneeded |
-| `OIDC_ISSUER` | Actual provider issuer URL, exact including trailing slash if required | Unneeded |
-| `OIDC_CLIENT_ID` | Provider's confidential web client ID | Unneeded |
-| `OIDC_CLIENT_SECRET` | Provider's client secret | Unneeded |
-| `OIDC_OWNER_SUBJECTS` | JSON array of actual verified owner subject IDs for that issuer | Unneeded |
+| `SIGNING_SECRET` | **Preserve existing value**, at least 32 characters | **Preserve same existing value** |
+| `CREATOR_AUTH_MODE` | `password` (also the default when absent) | Unneeded |
+| `CREATOR_USERNAME` | Chosen owner username | Unneeded |
+| `CREATOR_PASSWORD` | Strong unique secret, 16+ characters, at most 1024 UTF-8 bytes | Unneeded |
+| `AUTH_SECRET` | Separate persistent random secret, at least 32 characters; different from password and signing secret | Unneeded |
 | `HOST`, `PORT` | `0.0.0.0`, platform's assigned port | Same |
 
-Remove `CREATOR_PASSWORD`; it is no longer read. `.env.example` lists the new configuration without secrets. Generate `AUTH_SECRET` separately, for example `openssl rand -base64 48`; never reuse `SIGNING_SECRET`. A missing/invalid role, secret or owner auth configuration fails closed at startup. Provider outages or misconfiguration at sign-in return a friendly 503 and do not authorize access.
+Production rollout after authorization:
 
-Actual owner setup still required, by the account owner:
+1. Check the correct team, both existing projects, connected repository/production branch, and current production settings before writes. Never print secret values. The previously inspected creator had `CREATOR_PASSWORD`, but lacked `AUTH_SECRET` and OIDC settings, which makes the old OIDC-only version fail startup.
+2. On the **creator only**, set `CREATOR_USERNAME`, preserve a usable existing secret-only `CREATOR_PASSWORD` (otherwise set one securely in Vercel), and generate a separate random `AUTH_SECRET` (for example using a cryptographic random source, stored directly without printing it). Set `CREATOR_AUTH_MODE=password` or leave it absent. Remove an existing explicit `oidc` mode when switching. Leave stale `OIDC_*` values alone if desired; they are ignored in password mode.
+3. Preserve both projects' existing matching `SIGNING_SECRET`, origins and roles. No public authentication variables are needed. Do not rotate signing secrets during this rollout. The old password alone is insufficient: username and `AUTH_SECRET` must also exist when the new code starts. Env changes affect new deployments, not already running deployments.
+4. Deploy the verified code to both existing projects after authorization. If merging main automatically deploys them, verify those deployments instead of creating duplicates. Configuration changes must precede the creator deployment. Verify production aliases point at the new code.
+5. Check the live public To/From composer and adjacent Copy control, creator form loading without 500, wrong login rejection, valid owner login/issuance where credentials can be used safely, and a signed-out personal postcard with both names and no composer or creation CTA. Confirm an existing signed link still works with unchanged signing secret. Local tests alone do not prove deployment success.
 
-1. Select an OIDC provider and create/configure its confidential web client. Use provider-hosted existing-account or passwordless authentication. This code expects `client_secret_post` token authentication and a signed ID token with `email_verified: true`.
-2. Register exactly **https://new-year-creator.vercel.app/auth/callback** as its redirect URI, and enable the `openid email` scopes.
-3. Obtain the intended owner's verified provider subject ID from that provider's trusted account/administration tools. Configure the exact issuer and `OIDC_OWNER_SUBJECTS` JSON allowlist. Do not use a guessed name or email in place of the subject. There is no automatic first-user enrollment.
-4. Set the variables above, preserve the existing signing secret, deploy only after authorization, then verify the real provider login and social-platform previews. No email or live account setup was performed locally.
-
-The previous creator 500 has no verified root cause. This change removes the old password requirement and memory sessions, and documents all required configuration, but it is **not evidence that the deployed creator is fixed**. Check startup logs/configuration and real provider login after a separately authorized deployment. The Dockerfile includes multilingual Noto fonts and copies the production auth module; dev fixtures are excluded from the image. Docker build/run verification requires a running local Docker engine. The handler and session design can also be adapted to Vercel functions without a shared session database; this repository retains its existing Node HTTP Container entrypoint.
+`.env.example` contains names only. Never put production values in source, fixtures, logs or chat. Vercel's dashboard can store the password as a sensitive environment variable. This repository retains its Node HTTP Container entrypoint and production auth module; the stateless handler can also run in functions without a shared session database. The Dockerfile includes multilingual Noto fonts and excludes dev fixtures. Docker build/run verification requires a running local Docker engine.
 
 ## Signed-link compatibility and social previews
 
@@ -80,4 +85,4 @@ npm run test:browser
 
 Browser tests use installed Google Chrome in fresh isolated profiles, not your signed-in Chrome profile. Install Chrome first if unavailable. The browser suite starts/stops its own dev server if one is not already running. If you start `npm run dev` yourself, stop it yourself afterward. Results/screenshots go to the system temp directory, outside the repository.
 
-Targeted tests cover real mock-provider code/PKCE/JWKS exchange, non-owner and unverified rejection, state/nonce/issuer/audience/signature checks, session expiry/tampering/instance independence/logout, same-origin checks, public/API isolation, changes to either signed name, v1 links, escaping, PNG dimensions and both names in SVG/metadata. Desktop and mobile acceptance tests make/copy a public link and create a second wish from it, then authenticate a studio owner, make/copy a personal link and open it in a fresh signed-out context without creator controls. Additional checks exercise keyboard input, Unicode, history, clipboard fallback, long names, footer focus and reduced motion.
+Targeted tests cover password login and wrong attempts, bounded/concurrent throttling, configuration isolation, credential rotation, and real mock-provider code/PKCE/JWKS exchange, non-owner and unverified rejection, state/nonce/issuer/audience/signature checks, session expiry/tampering/instance independence/logout, same-origin checks, public/API isolation, changes to either signed name, v1 links, escaping, PNG dimensions and both names in SVG/metadata. Desktop and mobile acceptance tests make/copy a public link and create a second wish from it, then sign in with the local test username/password, make/copy a personal link and open it in a fresh signed-out context without creator controls. Additional checks exercise keyboard input, Unicode, history, clipboard fallback, long names, footer focus and reduced motion.
