@@ -1,5 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { Resvg } from '@resvg/resvg-js';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createHandler } from '../server.mjs';
@@ -135,6 +136,9 @@ test('existing one-name signed links and images still work with the original sec
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.doesNotMatch(html, /id="wish-form"|id="copy-link"/);
+    const previewURL = html.match(/property="og:image" content="([^"]+)"/)[1];
+    assert.match(previewURL, /\/og\/r2\//);
+    assert.equal((await recipient(new Request(previewURL, { method: 'HEAD' }))).status, 200);
     assert.equal((await recipient(new Request(`${url}&from=Other`))).status, 404);
     assert.equal((await recipient(new Request(`${base.publicOrigin}/og/${token}.png?${encodeURIComponent(name)}`, { method: 'HEAD' }))).status, 200);
   }
@@ -159,6 +163,25 @@ test('escaping, validation, payload size and real two-name PNG for public and pe
     if (imageURL.includes('/v2/')) assert.equal((await recipient(new Request(imageURL.replace('from=', 'from=Other')))).status, 404);
   }
   const template = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const preview = await recipient(new Request(`${base.publicOrigin}/og/r2.png?to=Mosin&from=Harsh`));
+  assert.equal(preview.status, 200);
+  const data = Buffer.from(await preview.arrayBuffer()).toString('base64');
+  const { pixels } = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><image width="1200" height="630" href="data:image/png;base64,${data}"/></svg>`).render();
+  for (const [label, top, bottom, ink] of [
+    ['greeting', 130, 270, [41, 62, 57]],
+    ['recipient', 285, 370, [171, 80, 57]],
+    ['sender', 440, 472, [171, 80, 57]],
+    ['wish', 505, 554, [98, 103, 88]],
+  ]) {
+    let inkPixels = 0;
+    for (let y = top; y < bottom; y++) {
+      for (let x = 75; x < 625; x++) {
+        const i = (y * 1200 + x) * 4;
+        if (ink.every((channel, offset) => pixels[i + offset] === channel)) inkPixels++;
+      }
+    }
+    assert.ok(inkPixels > 50, `Missing ${label} text in the actual PNG`);
+  }
   const svg = renderWishSVG({ to: 'Harsh', from: 'Santosh' }, template.match(/<svg class="midnight-art"[\s\S]*?<\/svg>/)[0]);
   assert.match(svg, />Harsh\.</);
   assert.match(svg, />From Santosh</);

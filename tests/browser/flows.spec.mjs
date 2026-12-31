@@ -96,9 +96,14 @@ test('personal: password owner makes and copies link; fresh signed-out context h
   await expect(recipient.locator('#recipient')).toHaveText('Santosh.');
   await expect(recipient.locator('#sender')).toHaveText('From Harsh');
   await expect(recipient.getByRole('textbox')).toHaveCount(0);
+  await expect(recipient.locator('.wordmark svg.brand-star')).toHaveCount(1);
+  await expect(recipient.locator('.wish-message')).toContainText('belly laughs, big hugs');
+  for (const [selector, name] of [['.bear-paw', 'bear-wave'], ['.bear-eyes', 'bear-blink']]) {
+    expect(await recipient.locator(selector).evaluate(element => getComputedStyle(element).animationName)).toBe(name);
+  }
   await expect(recipient.getByText(/Make a wish|Make someone|Copy wish link/i)).toHaveCount(0);
   await recipient.emulateMedia({ reducedMotion: 'reduce' });
-  for (const selector of ['.bear', '.wish-star', '.sky-stars', '.flame', '.postcard']) {
+  for (const selector of ['.bear', '.bear-paw', '.bear-eyes', '.wish-star', '.sky-stars', '.flame', '.postcard']) {
     expect(await recipient.locator(selector).evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   }
   await expect(recipient.getByRole('button')).toHaveCount(0);
@@ -159,7 +164,7 @@ test('scene animates gently, stops for reduced motion and has a focusable credit
     expect(await page.locator(selector).evaluate(el => getComputedStyle(el).animationName)).toBe(name);
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const selector of ['.bear', '.wish-star', '.sky-stars', '.flame', '.postcard']) {
+  for (const selector of ['.bear', '.bear-paw', '.bear-eyes', '.wish-star', '.sky-stars', '.flame', '.postcard']) {
     expect(await page.locator(selector).evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   }
   await makeWish(page, 'Harsh', 'Santosh');
