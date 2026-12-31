@@ -17,3 +17,5 @@
 .form-actions .make-button:focus-visible{box-shadow:0 0 0 5px #e8c78e66}
 @media(prefers-reduced-motion:reduce){.bear,.recipient-page #greeting-content{animation:none!important}}
 .attribution{color:inherit;text-decoration-color:#d1d5b777;text-underline-offset:3px;margin-left:4px}.attribution:hover{color:#fff4df}.attribution:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:1px}
+
+.login-form{display:grid;gap:10px}.login-form input{width:100%;min-width:0}.login-form .make-button{margin-top:12px}
