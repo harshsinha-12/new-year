@@ -1,0 +1,5 @@
+.git
+.ao
+node_modules
+.env*
+tests
