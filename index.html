@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173b3e">
+  <meta name="description" content="A little wish for a wonderful 2027. Make a beautifully illustrated New Year postcard for someone you love.">
+  <title>A little wish for 2027 ✦</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23173b3e'/%3E%3Cpath d='m32 9 6 16 17 7-17 6-6 17-7-17-16-6 16-7Z' fill='%23edc27e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#wish-form">Skip to make a wish</a>
+  <div class="page-shell">
+    <header class="masthead">
+      <a class="wordmark" href="./" aria-label="Little wishes, home"><span aria-hidden="true">✳</span> little wishes<span class="wordmark-dot">.</span></a>
+      <p>A small wish. <span>A whole new year.</span></p>
+      <span class="edition">THE 2027 EDITION <span aria-hidden="true">↗</span></span>
+    </header>
+
+    <main id="main">
+      <article class="postcard" aria-label="Your New Year postcard">
+        <div class="paper-top" aria-hidden="true"><span>A FRESH PAGE, JUST FOR YOU</span><span>No. 001 / 365</span></div>
+        <div class="postcard-main">
+          <section class="greeting" aria-labelledby="greeting-title">
+            <p class="eyebrow"><span aria-hidden="true">✦</span> HERE’S TO LITTLE BEGINNINGS</p>
+            <div id="greeting-content">
+              <h1 id="greeting-title">Happy <br>New Year,<br><span id="recipient" class="recipient">dear you.</span></h1>
+              <p class="wish-message">May you find a little more wonder,<br> a little more courage, and a whole<br> lot of lovely in <strong>2027.</strong></p>
+            </div>
+            <div class="greeting-actions">
+              <button class="copy-button" id="copy-link" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="3" width="10" height="12" rx="2"/><path d="M13 16v1H3V6h2"/></svg><span id="copy-label">Copy wish link</span></button>
+              <span class="tiny-star" aria-hidden="true">✧</span>
+              <span class="signature">a little love goes a long way</span>
+            </div>
+            <a class="mobile-personalize" href="#wish-form">Make a wish for someone <span aria-hidden="true">↓</span></a>
+          </section>
+
+          <div class="illustration-wrap">
+            <div class="postage" aria-hidden="true"><span>01 JAN</span><svg viewBox="0 0 32 32"><path d="m16 2 4 9 10 5-10 4-4 10-5-10-9-4 9-5Z"/></svg><span>2027</span></div>
+            <svg class="midnight-art" viewBox="0 0 480 520" role="img" aria-labelledby="art-title art-desc">
+              <title id="art-title">A little bear, a big bright beginning</title>
+              <desc id="art-desc">An original illustration of a smiling bear in a red scarf, holding a golden star beneath a crescent moon. A little candle lights the snowy midnight hills under the year 2027.</desc>
+              <defs>
+                <linearGradient id="night" x2="0.35" y2="1"><stop stop-color="#20484a"/><stop offset="1" stop-color="#102d32"/></linearGradient>
+                <radialGradient id="glow"><stop stop-color="#ffe5a4" stop-opacity=".23"/><stop offset="1" stop-color="#ffe5a4" stop-opacity="0"/></radialGradient>
+                <linearGradient id="bear-fur" x2=".8" y2="1"><stop stop-color="#efcf9f"/><stop offset="1" stop-color="#dca873"/></linearGradient>
+                <pattern id="paper-grain" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1" cy="2" r=".6" fill="#fff" opacity=".045"/><circle cx="4" cy="5" r=".5" fill="#071f25" opacity=".09"/></pattern>
+                <clipPath id="arch"><path d="M16 504V226a224 224 0 0 1 448 0v278Z"/></clipPath>
+                <g id="sparkle"><path d="M0-8 2-2 8 0 2 2 0 8-2 2-8 0-2-2Z"/></g>
+                <g id="fir"><path d="m0 0-11 21h6l-12 18h10l-13 20h40L7 39h10L5 21h6Z"/><path d="M-2 57h4v13h-4Z"/></g>
+              </defs>
+              <g clip-path="url(#arch)">
+                <path d="M0 0h480v520H0Z" fill="url(#night)"/>
+                <circle cx="310" cy="290" r="180" fill="url(#glow)"/>
+                <g class="sky-stars" fill="#e8c786">
+                  <use href="#sparkle" x="83" y="143" transform="rotate(12 83 143)"/>
+                  <use href="#sparkle" x="383" y="162" transform="scale(.7) translate(164 70)"/>
+                  <use href="#sparkle" x="348" y="74"/>
+                  <use href="#sparkle" x="150" y="252" transform="rotate(15 150 252)"/>
+                  <use href="#sparkle" x="397" y="289"/>
+                  <circle cx="121" cy="103" r="1.5"/><circle cx="189" cy="48" r="1.5"/><circle cx="284" cy="42" r="1"/><circle cx="363" cy="220" r="1.5"/><circle cx="60" cy="271" r="1.5"/><circle cx="192" cy="214" r="1"/><circle cx="421" cy="224" r="1.5"/><circle cx="107" cy="211" r="1"/><circle cx="304" cy="216" r="1.5"/>
+                </g>
+                <path d="M90 180a24 24 0 0 0 20-36 25 25 0 1 1-34 30c4 4 9 6 14 6Z" fill="#f2d59b" class="moon"/>
+                <text x="240" y="149" text-anchor="middle" fill="#f7e9cb" font-family="Georgia, serif" font-size="82" letter-spacing="-4">2027</text>
+                <text x="240" y="180" text-anchor="middle" fill="#d7bc87" font-family="system-ui, sans-serif" font-size="9" letter-spacing="3.3">LET THE GOOD THINGS GROW</text>
+                <g class="shooting-star" stroke="#ead297" stroke-linecap="round"><path d="m283 63 39-17" opacity=".45"/><path d="m306 56 17-10"/><circle cx="324" cy="45" r="1.5" fill="#ead297"/></g>
+                <path d="M-30 417Q69 347 176 412T504 375V530H-30Z" fill="#345653"/>
+                <g fill="#1b3c3e"><use href="#fir" x="65" y="336"/><use href="#fir" x="399" y="324" transform="translate(-80 -64) scale(1.2)"/><use href="#fir" x="435" y="367"/></g>
+                <path d="M-20 452q106-68 243-17t278-12v107H-20Z" fill="#8c9f8a"/>
+                <path d="M-20 480q136-54 282-12t242-9v71H-20Z" fill="#cbd0b2"/>
+                <g stroke="#687f6c" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="m63 463-4-9m4 9 3-12m-3 12 9-6M376 485l4-15m-4 15-6-10"/></g>
+                <ellipse cx="243" cy="469" rx="82" ry="10" fill="#7c8f79" opacity=".35"/>
+                <g class="bear">
+                  <path d="M197 386c-11 15-16 42-11 61-13 8-11 22 2 24h34l9-21 11 21h33c14-2 15-17 1-25 5-20 0-45-12-60Z" fill="url(#bear-fur)" stroke="#ab825b" stroke-width="1.4"/>
+                  <ellipse cx="232" cy="422" rx="24" ry="30" fill="#f4ddb6"/>
+                  <path d="M199 394q-23 18-31-9c-3-11-14-9-15-2-4 23 16 43 41 32M262 394q24 0 44-29c5-7 14-4 13 3-4 26-28 48-50 48" fill="#e4b882" stroke="#ab825b" stroke-width="1.4"/>
+                  <circle cx="188" cy="321" r="22" fill="#d9aa77" stroke="#ab825b" stroke-width="1.4"/><circle cx="188" cy="321" r="12" fill="#bd8b65"/>
+                  <circle cx="272" cy="321" r="22" fill="#d9aa77" stroke="#ab825b" stroke-width="1.4"/><circle cx="272" cy="321" r="12" fill="#bd8b65"/>
+                  <path d="M176 350c0-33 21-53 55-53s56 22 56 53c0 35-20 53-56 53-35 0-55-19-55-53Z" fill="url(#bear-fur)" stroke="#ab825b" stroke-width="1.4"/>
+                  <ellipse cx="231" cy="365" rx="24" ry="20" fill="#f6dfbb"/>
+                  <path d="M225 357q6-5 12 0c1 5-3 8-6 8s-7-3-6-8Z" fill="#493b30"/>
+                  <g stroke="#493b30" fill="none" stroke-linecap="round" stroke-width="2.5"><path d="M204 348q4-6 8 0m40 0q4-6 8 0M231 366v5m-7-2q7 8 14 0"/></g>
+                  <ellipse cx="198" cy="362" rx="9" ry="5" fill="#d98c74" opacity=".6"/><ellipse cx="264" cy="362" rx="9" ry="5" fill="#d98c74" opacity=".6"/>
+                  <path d="m213 300 17-51 23 51q-20-6-40 0Z" fill="#bc6550" stroke="#9c5143" stroke-width="1.3"/>
+                  <path d="m219 283 27-1m-24-12h18" stroke="#edc792" stroke-width="5"/><circle cx="230" cy="248" r="6" fill="#efcf99"/>
+                  <path d="M188 389q42 13 85 0l-1 13q-41 16-82 0Z" fill="#b85848" stroke="#93483f" stroke-width="1.4"/>
+                  <path d="m250 400 12 2 9 39-17 4Z" fill="#c56a52" stroke="#93483f" stroke-width="1.4"/><path d="m256 436 13-3m-11 9 1 6m4-7 2 6m3-7 2 6" stroke="#edbd8c" stroke-width="2"/>
+                  <path d="M307 366q-12-32 13-75" fill="none" stroke="#d6bd7f" stroke-width="1.7"/>
+                </g>
+                <g class="wish-star">
+                  <circle cx="330" cy="264" r="65" fill="url(#glow)"/>
+                  <path d="m330 233 10 20 23 3-17 17 4 23-20-11-21 11 4-23-17-17 24-3Z" fill="#ecc67e" stroke="#f9dfa3" stroke-width="1.8" stroke-linejoin="round"/>
+                  <path d="m313 258 11-1 5-11" fill="none" stroke="#fff0c5" stroke-width="2" stroke-linecap="round"/>
+                  <g stroke="#ecc67e" stroke-linecap="round"><path d="m365 235 5-6m-6 52 7 3m-62-52-4-7"/></g>
+                </g>
+                <g class="candle">
+                  <ellipse cx="366" cy="463" rx="28" ry="5" fill="#788e77" opacity=".4"/>
+                  <path d="M347 459h38l-5 6h-28Z" fill="#bc8b5b"/>
+                  <path d="M357 431h19v27h-19Z" fill="#f1dcb2" stroke="#c1a378"/>
+                  <path d="M357 431q6 6 10 1t9-1v8q-4 3-5-1t-4 4q-3 5-4-6Z" fill="#fff0ce"/>
+                  <circle cx="367" cy="421" r="35" fill="url(#glow)"/>
+                  <path class="flame" d="M367 410c-1 5-6 8-5 13 1 7 10 6 10 0 0-5-5-8-5-13Z" fill="#e9b76a"/>
+                  <path d="M367 425v7" stroke="#594939" stroke-width="1.5"/>
+                </g>
+                <g fill="#f3e5bf"><use href="#sparkle" x="118" y="443" transform="rotate(10 118 443) scale(1)"/><circle cx="317" cy="484" r="2"/><circle cx="87" cy="483" r="1.5"/></g>
+                <path d="M0 0h480v520H0Z" fill="url(#paper-grain)"/>
+              </g>
+              <path d="M16 504V226a224 224 0 0 1 448 0v278Z" fill="none" stroke="#d5c4a0" stroke-width="1"/>
+              <path d="M24 495V226a216 216 0 0 1 432 0v269Z" fill="none" stroke="#e8d3a0" opacity=".22"/>
+            </svg>
+            <p class="art-caption"><span aria-hidden="true">✧</span> A pocketful of hope, just for you. <span aria-hidden="true">✧</span></p>
+          </div>
+        </div>
+
+        <section class="personalize" aria-labelledby="personalize-title">
+          <div class="personalize-heading"><p class="eyebrow">GOOD WISHES TRAVEL</p><h2 id="personalize-title">Make someone’s<br><em>year a little brighter.</em></h2></div>
+          <form id="wish-form" novalidate>
+            <label for="name">Who’s this little wish for?</label>
+            <div class="input-row"><input id="name" name="name" type="text" autocomplete="off" placeholder="Their lovely name" aria-describedby="form-message" enterkeyhint="go" spellcheck="false" required><button class="make-button" type="submit">Make a wish <span aria-hidden="true">↗</span></button></div>
+            <div class="form-bottom"><p id="form-message">A name. A little magic. A link to send.</p><button id="reset-wish" type="button" hidden>Start fresh</button></div>
+          </form>
+        </section>
+        <div class="paper-bottom" aria-hidden="true"><span>SEALED WITH A LITTLE HOPE</span><span>✧</span><span>OPEN WITH A HAPPY HEART</span></div>
+      </article>
+      <p class="closing-note">Here’s to the big dreams. And all the small, beautiful things in between.</p>
+    </main>
+    <footer class="site-footer"><span>Made with a little wonder <span aria-hidden="true">✳</span></span><button id="celebrate" type="button">One more little sparkle <span aria-hidden="true">✧</span></button><span>HELLO, 2027</span></footer>
+  </div>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <p class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></p>
+  <dialog id="copy-dialog" aria-labelledby="copy-dialog-title"><form method="dialog"><button class="dialog-close" aria-label="Close link dialog">×</button><h2 id="copy-dialog-title">A little wish, ready to send.</h2><p>Copy this link and pass the joy along.</p><label for="share-url">Your wish link</label><input id="share-url" type="text" readonly><button class="make-button">Done <span aria-hidden="true">✧</span></button></form></dialog>
+  <noscript><p class="noscript-note">Please enable JavaScript to personalize this postcard and make a shareable wish link. Happy New Year 2027!</p></noscript>
+</body>
+</html>
