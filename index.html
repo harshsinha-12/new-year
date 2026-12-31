@@ -29,11 +29,7 @@
               <h1 id="greeting-title">Happy <br>New Year,<br><span id="recipient" class="recipient">dear you.</span></h1>
               <p class="wish-message">May you find a little more wonder,<br> a little more courage, and a whole<br> lot of lovely in <strong>2027.</strong></p>
             </div>
-            <div class="greeting-actions">
-              <button class="copy-button" id="copy-link" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="3" width="10" height="12" rx="2"/><path d="M13 16v1H3V6h2"/></svg><span id="copy-label">Copy wish link</span></button>
-              <span class="tiny-star" aria-hidden="true">✧</span>
-              <span class="signature">a little love goes a long way</span>
-            </div>
+            <p id="sender" class="sender" hidden></p>
             <a class="mobile-personalize" href="#wish-form">Make a wish for someone <span aria-hidden="true">↓</span></a>
           </section>
 
@@ -116,17 +112,23 @@
 
         <section class="personalize" aria-labelledby="personalize-title">
           <div class="personalize-heading"><p class="eyebrow">GOOD WISHES TRAVEL</p><h2 id="personalize-title">Make someone’s<br><em>year a little brighter.</em></h2></div>
-          <form id="wish-form" novalidate>
-            <label for="name">Who’s this little wish for?</label>
-            <div class="input-row"><input id="name" name="name" type="text" autocomplete="off" placeholder="Their lovely name" aria-describedby="form-message" enterkeyhint="go" spellcheck="false" required><button class="make-button" type="submit">Make a wish <span aria-hidden="true">↗</span></button></div>
-            <div class="form-bottom"><p id="form-message">A name. A little magic. A link to send.</p><button id="reset-wish" type="button" hidden>Start fresh</button></div>
+          <form id="wish-form" aria-label="Make a wish" novalidate>
+            <div class="name-fields">
+              <div><label for="to">To</label><input id="to" name="to" type="text" autocomplete="off" placeholder="Their lovely name" aria-describedby="form-message" enterkeyhint="next" spellcheck="false" required></div>
+              <div><label for="from">From</label><input id="from" name="from" type="text" autocomplete="off" placeholder="Your lovely name" aria-describedby="form-message" enterkeyhint="go" spellcheck="false" required></div>
+            </div>
+            <div class="form-actions">
+              <button class="make-button" id="make-wish" type="submit">Make a wish <span aria-hidden="true">↗</span></button>
+              <button class="copy-button" id="copy-link" type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="3" width="10" height="12" rx="2"/><path d="M13 16v1H3V6h2"/></svg><span id="copy-label">Copy wish link</span></button>
+            </div>
+            <div class="form-bottom"><p id="form-message" role="status">Two names. A little magic. A link to send.</p><button id="reset-wish" type="button" hidden>Start fresh</button></div>
           </form>
         </section>
         <div class="paper-bottom" aria-hidden="true"><span>SEALED WITH A LITTLE HOPE</span><span>✧</span><span>OPEN WITH A HAPPY HEART</span></div>
       </article>
       <p class="closing-note">Here’s to the big dreams. And all the small, beautiful things in between.</p>
     </main>
-    <footer class="site-footer"><span>Made with a little wonder <span aria-hidden="true">✳</span></span><button id="celebrate" type="button">One more little sparkle <span aria-hidden="true">✧</span></button><span>HELLO, 2027</span></footer>
+    <footer class="site-footer"><span>Made with a little wonder <span aria-hidden="true">✳</span> <a class="attribution" href="https://www.harshsinha.dev/">by Harsh</a></span><button id="celebrate" type="button">One more little sparkle <span aria-hidden="true">✧</span></button><span>HELLO, 2027</span></footer>
   </div>
   <div class="confetti" id="confetti" aria-hidden="true"></div>
   <p class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></p>

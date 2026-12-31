@@ -34,3 +34,34 @@ export function wishURL(base, name) {
   url.hash = '';
   return url.href;
 }
+
+export function validateCard(value) {
+  const to = typeof value?.to === 'string' ? validateName(value.to) : { error: 'Add a recipient in To.' };
+  const from = typeof value?.from === 'string' ? validateName(value.from) : { error: 'Add your name in From.' };
+  return { to: to.name || '', from: from.name || '', error: to.error ? `To: ${to.error}` : from.error ? `From: ${from.error}` : '' };
+}
+
+// Structured two-name links coexist with the original bare ?Name format.
+export function readCard(search) {
+  if (!/^\?(?:to|from)=/.test(search)) {
+    const wish = readWish(search);
+    return { to: wish.name, from: '', error: wish.error };
+  }
+  try { decodeURIComponent(search); } catch { return { to: '', from: '', error: 'This wish link got a little tangled.' }; }
+  const params = new URLSearchParams(search);
+  if ([...params.keys()].some(key => !['to', 'from'].includes(key)) || params.getAll('to').length !== 1 || params.getAll('from').length !== 1) {
+    return { to: '', from: '', error: 'This wish link needs one To and one From.' };
+  }
+  return validateCard({ to: params.get('to'), from: params.get('from') });
+}
+
+export function cardURL(base, { to, from }) {
+  const url = new URL(base);
+  url.search = to || from ? `?to=${encodeURIComponent(to)}&from=${encodeURIComponent(from)}` : '';
+  url.hash = '';
+  return url.href;
+}
+
+export function greetingTitle({ to, from }) {
+  return to ? `Happy New Year, ${to}!${from ? ` From ${from}.` : ''} ✦ 2027` : 'A little wish for 2027 ✦';
+}

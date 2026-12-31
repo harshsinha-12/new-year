@@ -41,3 +41,16 @@ test('names normalize harmless controls and validate without silently truncating
   assert.ok(readWish(`?${'a'.repeat(81)}`).error);
   assert.equal(wishURL('https://example.test/?Harsh#old', ''), 'https://example.test/');
 });
+
+const { validateCard, readCard, cardURL } = await import('../wish.mjs');
+test('two-name links round trip Unicode, spaces, punctuation and literal plus exactly', () => {
+  for (const to of ['Harsh Sinha', 'A+B', 'हर्ष', '李明', 'Zoë & Léa', '✨', 'to=odd&from=odd']) {
+    const wish = { to, from: 'Santosh + 李明' };
+    const url = new URL(cardURL('https://example.test/?old#hash', wish));
+    assert.deepEqual(readCard(url.search), { ...wish, error: '' });
+    assert.equal(url.hash, '');
+  }
+  assert.deepEqual(readCard('?Harsh%20Sinha'), { to: 'Harsh Sinha', from: '', error: '' });
+  for (const search of ['?to=A&from=B&from=C', '?to=A', '?from=B', '?to=A&from=%ZZ', '?to=A&from=', '?to=A&from=B&extra=C']) assert.ok(readCard(search).error, search);
+  assert.ok(validateCard({ to: 'A', from: '\uD800' }).error);
+});
